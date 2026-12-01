@@ -6,6 +6,8 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 For 0.2.0: admission's sources and names change, and the firewall role changes on every stage.
 
 ### Added
