@@ -31,7 +31,7 @@ Once the inventory split is merged and works, recreate the GitHub repository wit
 
 ### NOPASSWD: ALL during onboarding
 
-`inventory-defaults/onboard/group_vars/all.yml` gives `initial` `sudo_options: "ALL=(ALL) NOPASSWD: ALL"`. That conflicts with the privileged access policy. The inventory split moved it unchanged. The onboarding of contract nodes, which gives each node its own password (OE-ACC-03), is a natural place to settle it.
+`inventory-defaults/onboard/group_vars/all.yml` gives `initial` `sudo_options: "ALL=(ALL) NOPASSWD: ALL"`. That conflicts with the privileged access policy. The inventory split moved it unchanged. Settle it at normalize, when `initial` is removed, rather than at onboarding: see Create the automation and administrator users, and remove initial.
 
 ### No NOPASSWD as server hardening at specialize
 
@@ -42,6 +42,10 @@ The no-`NOPASSWD` rule, PA-ESC-01 in the privileged access policy and RN-ACC-07 
 ### Onboard admitted nodes
 
 `10_onboard.yml` targets `raw:!admitted`: it onboards nodes it reaches as root, through Incus or a subnet scan, and leaves out nodes admitted under the raw node contract, which are reached as `initial` with sudo asking for the batch password. The onboard-contract-nodes kickoff, `en/docs/sessions/2026-11-18--17-38-56-kickoff-onboard-contract-nodes.md`, was written for this and never run. Onboarding an admitted node runs over the admitted group's strict SSH connection, becomes root with the batch password, skips the Python bootstrap the contract does not need, and keeps strict host key checking when it promotes the node. It should not use `wait_for_connection` against a node that may refuse the login, which OpenSSH 10 penalises. Until it is done, `dev.example.org` in example-org stays admitted, and the firewall switch has been tried on nodes reached as root only.
+
+### Create the automation and administrator users, and remove initial
+
+The privileged access decision 0.3.0 gives this to normalization: create the automation and administrator accounts, switch the connection to the automation user and confirm login and sudo, then delete `initial` with its home directory. That removes the batch password and every key uc-node and onboarding added, without pruning keys one at a time. The automation user's sudo password is unique to the node (PA-PWD-02), kept by `uc_secret` under `fleet/nodes/<fqdn>` in the files for now, and in OpenBao later.
 
 ### Limits that leave out localhost
 
