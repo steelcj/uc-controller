@@ -11,6 +11,7 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 - `en/docs/sessions/2026-11-30--23-22-21-uc-controller-onboard-admitted-nodes-session.md`, the record of onboarding admitted nodes, with both runs on a real node, the one known exception and the follow-ups.
 - `tests/test_onboard_playbook.py` runs `10_onboard.yml` offline, with stand-in `ssh` and `sudo` and every role replaced by a stub, and checks how admitted nodes and a node reached as root are connected to, and what is written into the client inventory.
 - `tests/test_normalize_playbook.py` runs `20_normalize.yml` offline in the same way, and checks how an admitted and onboarded node is connected to, that its entry moves to the normalized stage unchanged, that no logs are forwarded, and that new log files are closed to other users.
+- `en/docs/sessions/2026-12-01--15-39-32-uc-controller-normalize-admitted-nodes-session.md`, the record of normalizing an admitted node, a Linux Mint 22.3 laptop, with what a read-only check afterwards confirmed, the rsyslog findings and the follow-ups. `20-normalize` was absent, since its list was empty, so writing it on an admitted node is still untested.
 
 ### Changed
 

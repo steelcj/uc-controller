@@ -12,6 +12,7 @@
 rsyslog_remotes: []
 
 # New log files are closed to other users. The role's default, 0644, also
-# applies to the login and sudo messages in /var/log/secure. The modes of
-# files that already exist do not change.
+# applies to /var/log/messages, where SSH logins go, and /var/log/secure,
+# where authpriv messages go. The modes of files that already exist do not
+# change.
 rsyslog_filecreatemode: "0640"

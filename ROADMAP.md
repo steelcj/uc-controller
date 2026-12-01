@@ -75,7 +75,7 @@ Once a second person admits nodes, make admission a change that is reviewed: adm
 
 ### Try the later fragments on an admitted node
 
-Onboarding has written `10-base` on an admitted node, a Linux Mint 22.3 laptop, and SSH through it works. `20-normalize` and `30-specialize` have been tried only on nodes reached as root. Check them when an admitted node is normalized and specialized.
+Onboarding has written `10-base` on an admitted node, a Linux Mint 22.3 laptop, and SSH through it works. The laptop has since been normalized, but its client's `firewall_normalize_services` is empty, so that run only confirmed that `20-normalize` stays absent. **Writing `20-normalize` on an admitted node is still untested**, and so is `30-specialize`: both have been written only on nodes reached as root. Write `20-normalize` on an admitted node whose client has a service in the list, check that SSH still works, and check `30-specialize` when an admitted node is specialized.
 
 ### Change the SSH port at onboard
 
@@ -164,6 +164,17 @@ Robert's page also offers the `robertdebock.roles` collection, which bundles eve
 ### Revisit the robertdebock roles
 
 Fifteen roles come from robertdebock, released on Galaxy and developed outside uc-controller. When one falls behind current Ansible practice, such as a deprecated module or option, a pattern `ansible-lint` or `ansible-core` warns about, missing argument specs, or a Debian or Rocky release it does not support, decide for that role: move to a newer release, contribute the fix upstream, fork it, as `steelcj.umask` forks a role, or replace it with a role developed in `roles/` and, once tested, released and pinned like the others. Look again at each such role whenever its pin is bumped.
+
+### Settle what rsyslog writes
+
+`robertdebock.rsyslog` replaces `/etc/rsyslog.conf` with one file for every distribution, and its defaults do not suit the Debian family. This is for servers as well as desktops. It was confirmed on a Linux Mint 22.3 laptop. For Debian 13 it was read from the `rsyslog` package, and not checked on a node:
+
+- **Forwarding, fixed for new runs.** The role's default sends every log to `logging.server.net` over unencrypted TCP. `inventory-defaults/normalized/` now sets `rsyslog_remotes: []`. Check `/etc/rsyslog.conf` on every node normalized before that, Debian 13 ones included, and normalize again any that has the rule.
+- **Duplicates.** The file loads both `imuxsock` and `imjournal`. On Mint, one login was written twice to the same file. Expect the same on Debian 13. On Mint, the packaged `50-default.conf` also writes the same messages to other files. Debian 13's package has no such file: its rules are in `rsyslog.conf`, so replacing it stops writing `syslog`, `auth.log` and the others, unless something in `rsyslog.d` writes them.
+- **No rotation.** The packaged logrotate rule on both does not name `messages`, `secure`, `maillog`, `cron` or `spooler`. On Mint, no other rule does either, so they grow without limit. Check for other rules on Debian 13.
+- **Root, and the files' group.** On Mint, rsyslog no longer switches to the `syslog` user, and runs as root. On Debian 13 that is not a change, since the packaged file does not switch either. On Mint, new files are `root:root`, so the `adm` group cannot read them. Expect `root:root` on Debian 13 too, in place of `root:adm`.
+
+Decide between the distribution's own configuration, with the role adding to `rsyslog.d` (`rsyslog_deploy_default_config: false`; check what the role's forwarding task then writes), and the role's file with one input, rules and owners that suit the distribution, and rotation for every file it writes. Do it without editing the installed role, and test it on Mint and on Debian 13. See the session report, `en/docs/sessions/2026-12-01--15-39-32-uc-controller-normalize-admitted-nodes-session.md`.
 
 ### Smaller points
 
