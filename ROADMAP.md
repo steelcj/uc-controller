@@ -39,6 +39,10 @@ The no-`NOPASSWD` rule, PA-ESC-01 in the privileged access policy and RN-ACC-07 
 
 ## Onboarding
 
+### Onboard or retire dev.example.org
+
+On 2026-12-01, `dev.example.org` in example-org is still admitted, and not onboarded. Its Incus instance, `dev-example-org`, is stopped, not deleted. `10_onboard.yml` can now onboard admitted nodes, but has not been run on this one, so the onboard and normalize half of the handover's step six is still to do. uc-node's open items include retiring the instance. Decide first: start it and onboard it, or retire it and remove it from example-org's inventory.
+
 ### Create the automation and administrator users, and remove initial
 
 The privileged access decision 0.3.0 gives this to normalization: create the automation and administrator accounts, switch the connection to the automation user and confirm login and sudo, then delete `initial` with its home directory. That removes the batch password and every key uc-node and onboarding added, without pruning keys one at a time. The automation user's sudo password is unique to the node (PA-PWD-02), kept by `uc_secret` under `fleet/nodes/<fqdn>` in the files for now, and in OpenBao later.
@@ -66,6 +70,10 @@ Once a second person admits nodes, make admission a change that is reviewed: adm
 `ingress/playbooks/00_discover.yml` defaults `discover_subnet` to an address range in code. Which subnet to scan is a fact about a client, so move it to the client inventory, in `raw/group_vars/all.yml` or the template's place for it, and give the code no default: a run without it refuses, rather than scanning a range that belongs to nobody in particular.
 
 ## Firewall
+
+### Try the later fragments on an admitted node
+
+Onboarding has written `10-base` on an admitted node, a Linux Mint 22.3 laptop, and SSH through it works. `20-normalize` and `30-specialize` have been tried only on nodes reached as root. Check them when an admitted node is normalized and specialized.
 
 ### Change the SSH port at onboard
 

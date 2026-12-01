@@ -1,7 +1,7 @@
 ---
 title: Onboard Admitted Nodes for uc-controller, Session
 description: The session that made 10_onboard.yml onboard nodes admitted by 05_admit.yml, what its check run and its two real runs on a Linux Mint 22.3 laptop showed, the one known exception, and the follow-ups.
-version: 0.1.1
+version: 0.1.2
 status: provisional
 date: 2026-12-01
 language: en-CA
@@ -137,7 +137,20 @@ On Mint, the locale task changes after every reboot, because of a systemd symlin
 
 The handler's `update-locale` writes to `/etc/locale.conf` by default, so the language setting probably survives a reboot.
 
-This is read from the role, Ansible's default for a symlink, and the files of the controller, which also runs Linux Mint 22.3. It was not checked on the node. An onboarding after a reboot with no package updates was not run.
+The cause was reproduced on the controller, which also runs Linux Mint 22.3, in a scratch directory, with the role's own template and the systemd rule above. `systemd-tmpfiles --create --root=<scratch>` stood in for each boot:
+
+| Step | Template task | `/etc/default/locale` |
+| :-- | :-- | :-- |
+| First boot | | Symlink |
+| First onboarding | changed | Regular file |
+| Again, without a boot | ok | Regular file |
+| Second boot, no package updates | | Symlink |
+| Onboarding after it | changed | Regular file |
+| Again, without a boot | ok | Regular file |
+
+Between the two boots, `update-locale` was run on the scratch `/etc/locale.conf`. It set `LANG`, and the symlink gave that value after the second boot.
+
+This shows that the mechanism works as described, not that it is what happened on the node, where neither the rule nor the symlink was checked. A whole onboarding after a reboot with no package updates was not run on it.
 
 ## Left for normalize
 
@@ -151,13 +164,13 @@ OE-ACC-03 is to be retired in uc-contracts, as separate work.
 ## Follow-ups
 
 1. **A server baseline on desktops.** Onboarding applies a server baseline (umask, locale, `ntpsec`, cron, `unattended-upgrades`) to desktops too. Desktops may need their own onboard baseline options, like the `NOPASSWD` question. The changelog gives the effect of each, and of the Foomuuri firewall.
-   - **Locale, step 4's known exception.** On Mint, `robertdebock.locale` changes `/etc/default/locale` after every reboot, because systemd makes it a symlink to `/etc/locale.conf` again. Decide how desktops set their locale, for example by writing `/etc/locale.conf`, without editing the installed role. Confirm the cause on the node first.
+   - **Locale, step 4's known exception.** On Mint, `robertdebock.locale` changes `/etc/default/locale` after every reboot, because systemd makes it a symlink to `/etc/locale.conf` again. Decide how desktops set their locale, for example by writing `/etc/locale.conf`, without editing the installed role. The cause is reproduced on the controller. Check on the node that it has the systemd rule and the symlink first.
 2. **Automatic upgrades.** The auto_update role's `10periodic` sets `APT::Periodic::Unattended-Upgrade "0"`. The package's own `20auto-upgrades` is read later and sets `"1"` by default, so the role's value probably has no effect. Check with `apt-config dump APT::Periodic` on the node, then decide which is wanted.
 3. **The ntp role, left as it is.** It replaces `systemd-timesyncd` with `ntpsec` and writes `/etc/ntp.conf`, but Ubuntu 24.04's `ntpsec` reads `/etc/ntpsec/ntp.conf`, or one made from DHCP. The role's configuration has no effect. The service name it manages, `ntp`, is an alias that exists only while `ntpsec.service` is enabled. The role also stops a first `--check` run.
 4. **The onboarded guard, left as it is.** The probe in `10_onboard.yml` that skips a node already onboarded is commented out, so the guard never runs. Turned back on as written, it would skip every admitted node, since each already has `initial`. Remove it, or replace it with another test.
 5. **The reboot.** A failure after the upgrades and before the handlers run loses the reboot, and a rerun with nothing left to upgrade does not ask for it again. The reboot also reconnects repeatedly, against the rule of never retrying a login on an admitted node. Look at both again before onboarding a node with OpenSSH 10.
 6. **The inventory header.** `promote_node.py` drops the comment header of `onboard/<env>/hosts.yml` when it writes the file. It did so before this work.
-7. **The ROADMAP.** Done: its Onboard admitted nodes item is closed, by removing it, now that step 4 has passed.
+7. **The ROADMAP.** Done: its Onboard admitted nodes item is closed, by removing it, now that step 4 has passed. What it recorded that is still open has its own items: Onboard or retire dev.example.org, and Try the later fragments on an admitted node.
 8. **The kickoff.** It is not in this branch. It names a real node, address and client, so replace those with safe values before committing it.
 9. **Admission exits 0 on `not-contract`.** A candidate of the batch, from `candidates/`, that cannot be admitted should fail the run. Its exit code alone reads as success.
 10. **Admission hides SSH's errors.** It reports only the last line SSH wrote, which hides an earlier line such as `agent refused operation`. Report them all.
@@ -167,5 +180,6 @@ OE-ACC-03 is to be retired in uc-contracts, as separate work.
 
 | Version | Date | Change |
 | :-- | :-- | :-- |
+| 0.1.2 | 2026-12-01 | The cause of the locale change, reproduced on the controller. What was still open in the closed ROADMAP item has its own items |
 | 0.1.1 | 2026-12-01 | Step 4 passed, with the locale task as a known exception. Follow-ups 9 to 11 added, and 7 done |
 | 0.1.0 | 2026-11-30 | First version, after step 3. Step 4 has not been run |
