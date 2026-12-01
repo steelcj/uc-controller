@@ -13,15 +13,19 @@
 # ansible_user for the Incus group). This playbook carries those through
 # promotion rather than assuming SSH.
 #
+# A node admitted by 05_admit.yml (the admitted group) already has initial and
+# sshd. It is reached throughout as admission reached it: SSH as initial with
+# strict host key checking, at its admitted address, becoming root with the
+# batch password (inventory-defaults/raw/group_vars/admitted.yml). The same
+# roles run on it, and a failed login is never retried: OpenSSH 10 penalises
+# the controller's address for it.
+#
 # Usage, with the client inventory's raw stage and the onboard environment
 # that promoted nodes are written into:
 #
 #   ansible-playbook $(scripts/inventory-args ~/.private/uc/example-org/uc-inventory raw onboard/dev) \
 #     ingress/playbooks/10_onboard.yml
 
-# Raw nodes admitted by 05_admit.yml (the admitted group) meet the raw node
-# contract and are reached as initial with a password for sudo. This
-# playbook still onboards over a root connection, so it leaves them out.
 - name: Require a client inventory
   hosts: localhost
   gather_facts: false
@@ -30,18 +34,8 @@
     - name: Require a client inventory, and find its root
       ansible.builtin.import_tasks: ../../shared/tasks/require-client-inventory.yml
 
-- name: Leave out admitted raw contract nodes
-  hosts: localhost
-  gather_facts: false
-  become: false
-  tasks:
-    - name: Say that admitted nodes are not onboarded here
-      ansible.builtin.debug:
-        msg: "Skipping admitted nodes ({{ groups['admitted'] | join(', ') }}): onboarding contract nodes comes in a later kickoff."
-      when: groups['admitted'] | default([]) | length > 0
-
 - name: Confirm raw nodes are reachable and promote them
-  hosts: raw:!admitted
+  hosts: raw
   gather_facts: no
   become: no
 
@@ -90,10 +84,11 @@
     # it is a readiness probe that works for both Incus (already up) and an
     # SSH root node (retried until sshd answers). This replaces the old
     # wait_for port 22, which a raw Incus node without sshd can never pass.
+    # An admitted node gets one attempt: admission confirmed its connection.
     - name: wait for the node to accept a connection
       ansible.builtin.raw: 'true'
       register: probe
-      retries: 10
+      retries: "{{ 0 if 'admitted' in group_names else 10 }}"
       delay: 6
       until: probe is succeeded
       changed_when: false
@@ -108,6 +103,13 @@
     # every node still active in the play. The connection vars are carried
     # across with default(omit) so an Incus node keeps its incus connection and
     # an SSH node keeps the ansible_host from its inventory.
+    #
+    # An admitted node's SSH arguments are resolved here, before it joins
+    # onboarded, and set on the host. They name uc_known_hosts_file, which is
+    # built from inventory_dir, still raw/ for this run, and the onboarded
+    # group's value expects onboard/<env>/: it would give a path outside the
+    # client inventory. promote_node.py writes the unresolved arguments, which
+    # are right once the host is listed in onboard/<env>/hosts.yml.
     - name: promote reachable nodes to onboarded
       ansible.builtin.add_host:
         name: "{{ item }}"
@@ -118,6 +120,9 @@
         ansible_connection: "{{ hostvars[item].ansible_connection | default(omit) }}"
         ansible_user: "{{ hostvars[item].ansible_user | default(omit) }}"
         ansible_host: "{{ hostvars[item].ansible_host | default(omit) }}"
+        ansible_ssh_common_args: >-
+          {{ hostvars[item].ansible_ssh_common_args
+             if item in groups['admitted'] | default([]) else omit }}
       loop: "{{ ansible_play_hosts }}"
       # add_host changes only the in-memory inventory; nothing on the node
       # changes, so it does not count towards the run's changed total.
@@ -126,13 +131,15 @@
 - name: Bootstrap Python onto onboarded nodes
   hosts: onboarding
   gather_facts: no          # Python is not present yet; bootstrap installs it.
-  become: no                # Already root over the incus/ssh-root connection.
+  # Already root over the incus/ssh-root connection; an admitted node is
+  # reached as initial and becomes root.
+  become: "{{ 'admitted' in group_names }}"
 
   vars:
     # sudo may not be installed on a minimal image, and it is not needed while
     # the connection is already root. The later ssh-as-initial stages turn
-    # become back on.
-    bootstrap_become: false
+    # become back on. An admitted node has sudo, and needs it.
+    bootstrap_become: "{{ 'admitted' in group_names }}"
 
   roles:
     # needs_python_bootstrap defaults to true in raw/group_vars/all.yml. A
@@ -144,7 +151,8 @@
 - name: Converge the onboard baseline
   hosts: onboarding
   gather_facts: no          # Gathered fresh by the setup pre_task below.
-  become: no                # Still root over the root connection.
+  # Still root over the root connection; an admitted node becomes root.
+  become: "{{ 'admitted' in group_names }}"
 
   # Always gather fresh facts here, never from the cache. Instance names are
   # reused across rebuilds, and the SSH switch below takes the node's address
@@ -221,7 +229,9 @@
     # After this play the node is reached over SSH as initial, which is what
     # 20_normalize.yml and later stages expect. The management address is the
     # fact gathered in the previous play; fall back to any inventory
-    # ansible_host, then the inventory name.
+    # ansible_host, then the inventory name. An admitted node is left out: it
+    # is already reached over SSH as initial, with strict host key checking
+    # and at its admitted address, which the facts' default route may not be.
     - name: re-target the node over SSH as initial
       ansible.builtin.add_host:
         name: "{{ item }}"
@@ -239,7 +249,7 @@
             | default(hostvars[item].ansible_host)
             | default(item)
           }}
-      loop: "{{ ansible_play_hosts }}"
+      loop: "{{ ansible_play_hosts | difference(groups['admitted'] | default([])) }}"
 
 - name: Confirm SSH as the initial user works
   hosts: onboarding
@@ -250,6 +260,18 @@
     - name: wait for SSH to answer as initial
       ansible.builtin.wait_for_connection:
         timeout: 60
+      when: "'admitted' not in group_names"
+
+    # wait_for_connection retries, so an admitted node gets one login instead.
+    # It is a new one, not the shared connection open since before sshd was
+    # configured, which would succeed whatever sshd now accepts.
+    - name: log in once as initial, over a new connection
+      ansible.builtin.raw: 'true'
+      become: false
+      changed_when: false
+      vars:
+        ansible_ssh_args: "-o ControlMaster=no -o ControlPath=none"
+      when: "'admitted' in group_names"
 
     - name: confirm sudo works for initial
       ansible.builtin.command: id

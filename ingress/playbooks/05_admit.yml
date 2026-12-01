@@ -83,8 +83,7 @@
 #                               admit_from_discovered (default 22)
 #   admit_initial_username      expected initial_username (default initial)
 #
-# Admitted nodes are not onboarded by 10_onboard.yml yet; that comes in a
-# later piece of work.
+# 10_onboard.yml onboards admitted nodes, over the same strict connection.
 
 - name: Require a client inventory
   hosts: localhost
