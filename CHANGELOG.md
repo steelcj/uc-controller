@@ -13,6 +13,7 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 ### Changed
 
 - `10_onboard.yml` onboards admitted nodes: SSH as `initial` at the admitted address, strict host key checking against the client inventory's `ssh/known_hosts` throughout, and become with the batch password. The playbook's own logins to an admitted node are each tried once, and it is promoted only after a login over a new connection. Nodes reached as root are onboarded as before. Tested offline only.
+- `10_onboard.yml` gives `robertdebock.openssh` the service `ssh` on the Debian family, since `sshd` is only an alias there and the role falls back to it on Linux Mint. `inventory-defaults/onboard/` sets `users_cron_allow: false`, so `robertdebock.users` no longer writes `/etc/cron.allow`, and removes one that exists. Both follow uc-node.
 - `scripts/check_raw_confirmation.py` reports RN-ACC-07, a sudoers rule with `NOPASSWD` or `!authenticate`, as a note instead of a fail, so admission no longer refuses such a node. No `NOPASSWD` is server hardening, to be applied at specialize to server groups: Linux Mint, for one, ships command-scoped `NOPASSWD` rules its own tools need. The fixture `fail-sudo-nopasswd.yml` is now `note-sudo-nopasswd.yml`.
 
 ## [0.2.0] - 2026-11-30

@@ -207,6 +207,13 @@
     - role: robertdebock.ntp
       when: ansible_facts['virtualization_type'] | default('') not in ['lxc', 'lxd', 'incus', 'docker', 'podman', 'systemd-nspawn', 'container', 'openvz']
     - role: robertdebock.openssh      # installs and hardens sshd
+      vars:
+        # The role picks the service by distribution and release, and falls
+        # back to sshd for any it does not list, such as Linux Mint 22.3
+        # (zena). On the Debian family the unit is ssh.service; sshd is only
+        # an alias while ssh.service is enabled. Set here, as in uc-node's
+        # build.yml: the role's own vars would win over the inventory.
+        openssh_service: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
     - role: robertdebock.fail2ban
     # 10-base: SSH from firewall_onboard_ssh, and what every host needs.
     # The other fragments are uc-controller's later stages, kept here so an

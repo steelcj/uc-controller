@@ -29,6 +29,7 @@ all:
           umask_home_mode: '0750'
           umask_system: true
           umask_users: []
+          users_cron_allow: false
           users:
           - authorized_keys: '{{ onboard_initial_authorized_keys }}'
             comment: Ansible management user
@@ -63,6 +64,7 @@ all:
           umask_home_mode: '0750'
           umask_system: true
           umask_users: []
+          users_cron_allow: false
           users:
           - authorized_keys: '{{ onboard_initial_authorized_keys }}'
             comment: Ansible management user

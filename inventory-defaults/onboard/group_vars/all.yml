@@ -35,6 +35,10 @@ openssh_x11_forwarding: "no"
 # sudo. onboard_initial_authorized_keys, a list of public keys, is set by the
 # client inventory. NOPASSWD: ALL conflicts with the privileged access policy;
 # the ROADMAP records it.
+#
+# users_cron_allow: false, as in uc-node, so the role does not write
+# /etc/cron.allow. The role removes the file when it exists.
+users_cron_allow: false
 users:
   - name: initial
     comment: Ansible management user
