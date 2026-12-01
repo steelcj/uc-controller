@@ -1,0 +1,12 @@
+---
+# inventory-defaults/normalized/group_vars/all.yml
+#
+# Maintained by hand. The normalized stage's policy, for every client. Only
+# values we deliberately choose are set here. A value here means the same at
+# every stage, since a run that combines stages merges their all groups.
+
+# --- rsyslog (robertdebock.rsyslog) ----------------------------------------
+# Forward no logs. The role's default is its example, which sends every log
+# (*.*) to logging.server.net over unencrypted TCP. A client that has a log
+# server sets its own list in its client inventory.
+rsyslog_remotes: []

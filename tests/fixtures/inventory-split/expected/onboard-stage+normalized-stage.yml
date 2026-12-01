@@ -23,6 +23,7 @@ all:
           openssh_password_authentication: 'no'
           openssh_permit_root_login: 'no'
           openssh_x11_forwarding: 'no'
+          rsyslog_remotes: []
           uc_client_inventory: true
           uc_known_hosts_file: '{{ (inventory_dir ~ ''/../../ssh/known_hosts'') | ansible.builtin.realpath }}'
           umask: '0027'
@@ -58,6 +59,7 @@ all:
           openssh_password_authentication: 'no'
           openssh_permit_root_login: 'no'
           openssh_x11_forwarding: 'no'
+          rsyslog_remotes: []
           uc_client_inventory: true
           uc_known_hosts_file: '{{ (inventory_dir ~ ''/../../ssh/known_hosts'') | ansible.builtin.realpath }}'
           umask: '0027'

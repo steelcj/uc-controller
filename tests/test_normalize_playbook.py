@@ -2,7 +2,8 @@
 
 Covers how a node that was admitted and then onboarded is reached: the user,
 host key settings and become of every connection, that a refused login is
-tried once, and that its entry moves to the normalized stage unchanged. Two
+tried once, that its entry moves to the normalized stage unchanged, and that
+robertdebock.rsyslog is given no server to forward logs to. Two
 nodes run together, so one's HostKeyAlias cannot pass for the other's.
 
 Works in a temporary copy of the repository with a new client inventory, as
@@ -60,6 +61,12 @@ STUB = """---
   check_mode: false
 """
 
+# The role's own default forwards every log to a server in its example.
+RSYSLOG_STUB = STUB + """- name: Require that no logs are forwarded
+  ansible.builtin.assert:
+    that: rsyslog_remotes == []
+"""
+
 
 @unittest.skipUnless(shutil.which("ansible-playbook"), "Ansible not on PATH")
 @unittest.skipUnless(os.name == "posix", "Ansible runs on Linux and macOS")
@@ -89,7 +96,8 @@ class NormalizePlaybook(unittest.TestCase):
         stubs = root / "stubs"
         for role in (role for play in plays for role in play.get("roles") or []):
             (stubs / role["role"] / "tasks").mkdir(parents=True)
-            (stubs / role["role"] / "tasks/main.yml").write_text(STUB)
+            (stubs / role["role"] / "tasks/main.yml").write_text(
+                RSYSLOG_STUB if role["role"] == "robertdebock.rsyslog" else STUB)
         config = (REPO / "ansible.cfg").read_text()
         for key, value in (("roles_path", stubs), ("fact_caching_connection", root / "facts")):
             config, count = re.subn(rf"(?m)^{key} = .*$", f"{key} = {value}", config)
