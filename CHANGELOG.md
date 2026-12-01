@@ -10,7 +10,7 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 - `en/docs/sessions/2026-11-30--23-22-21-uc-controller-onboard-admitted-nodes-session.md`, the record of onboarding admitted nodes, with both runs on a real node, the one known exception and the follow-ups.
 - `tests/test_onboard_playbook.py` runs `10_onboard.yml` offline, with stand-in `ssh` and `sudo` and every role replaced by a stub, and checks how admitted nodes and a node reached as root are connected to, and what is written into the client inventory.
-- `tests/test_normalize_playbook.py` runs `20_normalize.yml` offline in the same way, and checks how an admitted and onboarded node is connected to, that its entry moves to the normalized stage unchanged, and that no logs are forwarded.
+- `tests/test_normalize_playbook.py` runs `20_normalize.yml` offline in the same way, and checks how an admitted and onboarded node is connected to, that its entry moves to the normalized stage unchanged, that no logs are forwarded, and that new log files are closed to other users.
 
 ### Changed
 
@@ -24,7 +24,7 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
   - The Foomuuri firewall: uc-controller's `10-base` replaces uc-node's, allowing DHCP, DHCPv6, ping, and SSH from `firewall_onboard_ssh`'s sources. Other incoming connections are dropped and logged, which on a desktop can stop printer discovery, file sharing and casting. Outgoing connections are allowed. Other `.conf` fragments, except `20-normalize` and `30-specialize`, and ufw and firewalld are removed.
 - `10_onboard.yml` gives `robertdebock.openssh` the service `ssh` on the Debian family, since `sshd` is only an alias there and the role falls back to it on Linux Mint. `inventory-defaults/onboard/` sets `users_cron_allow: false`, so `robertdebock.users` no longer writes `/etc/cron.allow`, and removes one that exists. Both follow uc-node.
 - `scripts/check_raw_confirmation.py` reports RN-ACC-07, a sudoers rule with `NOPASSWD` or `!authenticate`, as a note instead of a fail, so admission no longer refuses such a node. No `NOPASSWD` is server hardening, to be applied at specialize to server groups: Linux Mint, for one, ships command-scoped `NOPASSWD` rules its own tools need. The fixture `fail-sudo-nopasswd.yml` is now `note-sudo-nopasswd.yml`.
-- `inventory-defaults/normalized/group_vars/all.yml`, new, sets `rsyslog_remotes: []`, so normalize no longer configures log forwarding unless a client inventory sets its own list. `robertdebock.rsyslog`'s default is its example, which forwards every log to `logging.server.net` over unencrypted TCP. Nodes normalized before this may still have that rule in `/etc/rsyslog.conf`: check them, and normalize them again.
+- `inventory-defaults/normalized/group_vars/all.yml`, new, sets `rsyslog_remotes: []`, so normalize no longer configures log forwarding unless a client inventory sets its own list. `robertdebock.rsyslog`'s default is its example, which forwards every log to `logging.server.net` over unencrypted TCP. Nodes normalized before this may still have that rule in `/etc/rsyslog.conf`: check them, and normalize them again. It also sets `rsyslog_filecreatemode: "0640"`, in place of the role's 0644, so new log files, such as `/var/log/secure`, are closed to other users. Existing files keep their modes.
 
 ## [0.2.0] - 2026-11-30
 

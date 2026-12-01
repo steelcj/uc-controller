@@ -16,8 +16,9 @@ holds that output with only the allowed changes applied:
 - for the stage environments only, the onboard policy (umask, openssh and users),
   which inventory-defaults/onboard/ now gives every onboard environment and the
   old onboard/stage inventory did not set
-- rsyslog_remotes, new and empty, which inventory-defaults/normalized/ gives so
-  that robertdebock.rsyslog does not use its default
+- rsyslog_remotes, empty, and rsyslog_filecreatemode, both new, which
+  inventory-defaults/normalized/ gives so that robertdebock.rsyslog does not use
+  its defaults
 
 The operator's public key and key path are replaced by example values.
 

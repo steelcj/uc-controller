@@ -3,7 +3,8 @@
 Covers how a node that was admitted and then onboarded is reached: the user,
 host key settings and become of every connection, that a refused login is
 tried once, that its entry moves to the normalized stage unchanged, and that
-robertdebock.rsyslog is given no server to forward logs to. Two
+robertdebock.rsyslog is given no server to forward logs to, and a mode that
+closes new log files to other users. Two
 nodes run together, so one's HostKeyAlias cannot pass for the other's.
 
 Works in a temporary copy of the repository with a new client inventory, as
@@ -61,10 +62,13 @@ STUB = """---
   check_mode: false
 """
 
-# The role's own default forwards every log to a server in its example.
-RSYSLOG_STUB = STUB + """- name: Require that no logs are forwarded
+# The role's own defaults forward every log to a server in its example, and
+# make new log files readable by every user.
+RSYSLOG_STUB = STUB + """- name: Require that no logs are forwarded, and new ones are closed to others
   ansible.builtin.assert:
-    that: rsyslog_remotes == []
+    that:
+      - rsyslog_remotes == []
+      - rsyslog_filecreatemode == '0640'
 """
 
 
