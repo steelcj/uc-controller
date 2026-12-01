@@ -230,8 +230,16 @@ class Checker:
             self.values["user"] = user
         self.expect_bool(body, "sudo", True, "RN-ACC-04",
                          "the initial user cannot use sudo")
-        self.expect_bool(body, "sudo_nopasswd", False, "RN-ACC-07",
-                         "a sudoers rule contains NOPASSWD or !authenticate")
+        # RN-ACC-07 is reported, not refused: no NOPASSWD is server hardening,
+        # applied at specialize to server groups. Distributions such as Linux
+        # Mint ship command-scoped NOPASSWD rules their own tools need.
+        if "sudo_nopasswd" in body:
+            nopasswd = self.boolean("sudo_nopasswd", body["sudo_nopasswd"], clause="RN-ACC-07")
+            if nopasswd:
+                self.add("note", "RN-ACC-07", "sudo_nopasswd",
+                         "is true: a sudoers rule contains NOPASSWD or !authenticate. "
+                         "Reported, not refused: server hardening at specialize removes it")
+            self.values["sudo_nopasswd"] = nopasswd
         self.expect_bool(body, "ssh_password_auth", False, "RN-SSH-03",
                          "the SSH server accepts password or keyboard-interactive login")
         if "ssh_port" in body:

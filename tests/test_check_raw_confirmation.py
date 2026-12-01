@@ -4,7 +4,7 @@ Standard library and PyYAML only. Each file in
 tests/fixtures/raw-confirmations/ states what it expects in its header:
 
     # expect-exit: 1
-    # expect: fail | RN-ACC-07 | sudo_nopasswd   severity | clause | field
+    # expect: fail | RN-SSH-03 | ssh_password_auth   severity | clause | field
     # expect-value: macs = ["52:54:00:12:34:56"]  a JSON value under "values"
 
 A fixture expecting exit 0 must have no "fail" finding, and one expecting

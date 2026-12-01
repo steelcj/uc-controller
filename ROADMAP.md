@@ -33,6 +33,10 @@ Once the inventory split is merged and works, recreate the GitHub repository wit
 
 `inventory-defaults/onboard/group_vars/all.yml` gives `initial` `sudo_options: "ALL=(ALL) NOPASSWD: ALL"`. That conflicts with the privileged access policy. The inventory split moved it unchanged. The onboarding of contract nodes, which gives each node its own password (OE-ACC-03), is a natural place to settle it.
 
+### No NOPASSWD as server hardening at specialize
+
+The no-`NOPASSWD` rule, PA-ESC-01 in the privileged access policy and RN-ACC-07 in uc-controller node stages, is server hardening. On a desktop it works against the distribution: Linux Mint's `mintupdate` and `mintdrivers` packages ship command-scoped `NOPASSWD` rules in `/etc/sudoers.d/` that their tools need. Apply it at specialize, as a hardening layer that only server groups are connected to, rather than to every node at handover or normalize. Admission already reports `sudo_nopasswd` without refusing the node. Scope PA-ESC-01 to servers in the policy to match.
+
 ## Onboarding
 
 ### Onboard admitted nodes

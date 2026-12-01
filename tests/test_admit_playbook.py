@@ -291,21 +291,22 @@ class AdmitPlaybook(unittest.TestCase):
         result = self.admit("-e", "admit_addresses=203.0.113.10,203.0.113.11,203.0.113.20,"
                                   "203.0.113.30,203.0.113.40,203.0.113.99")
         out = result.stdout
-        # .30 and .40 are refused, so the run exits 2, after the report.
+        # .40 is refused, so the run exits 2, after the report. .30 has a
+        # NOPASSWD rule, which RN-ACC-07 reports as a note, and is admitted.
         self.assertEqual(result.returncode, 2, out[-3000:])
-        self.assertIn("Refused or stopped: 203.0.113.30 refused, 203.0.113.40 refused", out)
+        self.assertIn("Refused or stopped: 203.0.113.40 refused", out)
         self.assertLess(out.index("Report every candidate"), out.index("Refused or stopped"))
         self.assertIn("203.0.113.10: admitted deb13-vt-0001.example.org", out)
         self.assertIn("PA-HOST-01 host key trusted on first use", out)
         self.assertIn("203.0.113.11: known deb13-vt-0001.example.org", out)
         self.assertIn("203.0.113.20: not-contract", out)
         self.assertIn("Permission denied (publickey)", out)
-        self.assertIn("203.0.113.30: refused deb13-vt-0003.example.org - RN-ACC-07 sudo_nopasswd", out)
+        self.assertIn("203.0.113.30: admitted deb13-vt-0003.example.org", out)
         self.assertIn("203.0.113.40: refused deb13-vt-0004.example.org - host keys differ", out)
         self.assertIn("203.0.113.99: not-contract - no SSH server answered", out)
 
         hosts = self.admitted()
-        self.assertEqual(list(hosts), ["deb13-vt-0001.example.org"])
+        self.assertEqual(list(hosts), ["deb13-vt-0001.example.org", "deb13-vt-0003.example.org"])
         entry = hosts["deb13-vt-0001.example.org"]
         self.assertEqual(entry["ansible_host"], "203.0.113.10")
         self.assertEqual(entry["ansible_port"], 22)

@@ -6,6 +6,10 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+### Changed
+
+- `scripts/check_raw_confirmation.py` reports RN-ACC-07, a sudoers rule with `NOPASSWD` or `!authenticate`, as a note instead of a fail, so admission no longer refuses such a node. No `NOPASSWD` is server hardening, to be applied at specialize to server groups: Linux Mint, for one, ships command-scoped `NOPASSWD` rules its own tools need. The fixture `fail-sudo-nopasswd.yml` is now `note-sudo-nopasswd.yml`.
+
 ## [0.2.0] - 2026-11-30
 
 For 0.2.0: admission's sources and names change, and the firewall role changes on every stage.

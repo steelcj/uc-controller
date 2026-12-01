@@ -1,9 +1,10 @@
-# fail-sudo-nopasswd.yml
+# note-sudo-nopasswd.yml
 #
-# A sudoers rule grants NOPASSWD.
+# A sudoers rule grants NOPASSWD. RN-ACC-07 is reported as a note and does
+# not fail the check: no NOPASSWD is server hardening, applied at specialize.
 #
-# expect-exit: 1
-# expect: fail | RN-ACC-07 | sudo_nopasswd
+# expect-exit: 0
+# expect: note | RN-ACC-07 | sudo_nopasswd
 deb13-vt-a1b2:
   contract: 0.3.0
   baseline: 0.4.0
