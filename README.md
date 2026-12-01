@@ -7,7 +7,7 @@ An Ansible controller that moves nodes through a lifecycle of stages: raw nodes 
 | Stage | Playbook | What it does |
 | :-- | :-- | :-- |
 | Raw | `ingress/playbooks/00_discover.yml`, `ingress/playbooks/05_admit.yml` | Finds nodes by a subnet scan, or admits the nodes uc-node hands over as candidates, and others that meet the raw node contract, after checking their confirmation, host keys and identity, under their fully qualified domain names |
-| Onboard | `ingress/playbooks/10_onboard.yml` | Creates the `initial` user, hardens SSH, writes the Foomuuri base fragment `10-base`, and switches the node to SSH as `initial`. Admitted nodes are not onboarded yet |
+| Onboard | `ingress/playbooks/10_onboard.yml` | Creates the `initial` user, hardens SSH, writes the Foomuuri base fragment `10-base`, and switches the node to SSH as `initial`. An admitted node is already reached that way, and keeps its strict connection |
 | Normalize | `converge/playbooks/20_normalize.yml` | Converges the compliance baseline, and writes the Foomuuri fragment `20-normalize` |
 | Specialize | `converge/playbooks/30_specialize.yml` | Applies a role for the node's purpose, such as `webserver`, and writes the Foomuuri fragment `30-specialize` |
 

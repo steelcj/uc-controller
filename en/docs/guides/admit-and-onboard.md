@@ -1,9 +1,9 @@
 ---
 title: Admit and Onboard
 description: What uc-controller does with a node after uc-node hands it over: admitting the candidates of one batch from the client inventory's candidates/, the fully qualified name an admitted node takes, admitting a node uc-node did not build, moving a node admitted under its hostname alone, and the Foomuuri fragments each later stage writes.
-version: 0.1.1
+version: 0.1.2
 status: provisional
-date: 2026-11-27
+date: 2026-11-30
 language: en-CA
 ---
 
@@ -13,7 +13,7 @@ language: en-CA
 
 uc-node takes a node from raw to connected securely and hands it over with two records: the confirmation on the node, and a candidate in the client inventory's `candidates/`. uc-node's guide 4, Hand Over to the Fleet, ends there. This guide starts there. Admission, `ingress/playbooks/05_admit.yml`, reads the candidates of one batch, checks each node against the raw node contract and its candidate, and writes it into `raw/admitted.yml` and `ssh/known_hosts` under its fully qualified domain name. The guide then covers nodes uc-node did not build, moving a node admitted before 0.2.0 under its hostname alone, and what the firewall holds after onboarding, normalizing and specializing.
 
-Admitted nodes are not onboarded yet: `10_onboard.yml` onboards nodes it reaches as root, through Incus or a subnet scan, and leaves the `admitted` group out. Onboarding admitted nodes is the next piece of work, and this guide gains a section for it then.
+`10_onboard.yml` onboards admitted nodes as well as nodes it reaches as root, through Incus or a subnet scan: see Onboard, normalize and specialize. Onboarding an admitted node has been tested offline, and not yet on a node.
 
 The examples use the client `example-org`, whose inventory is `~/.private/uc/example-org/uc-inventory`, the node `dev.example.org` on Incus at `10.0.0.21`, and a uc-controller checkout at `~/uc-controller`. Batch names in commands are `raw-YYYY-MM-DD-NN`: put the batch's real name there. The register's `raw-1970-01-01-01` is for documents and tests only.
 
@@ -176,11 +176,11 @@ A node that was promoted past raw under its hostname is demoted first, with `scr
 
 ## Onboard, normalize and specialize
 
-`10_onboard.yml` onboards the nodes it reaches as root, through Incus or a subnet scan: it bootstraps Python, converges the onboard baseline, creates the initial user with the client's key, writes the firewall's base fragment, switches the node to SSH as the initial user, and writes it into the onboard stage. It leaves admitted nodes out, and says so:
+`10_onboard.yml` onboards the nodes it reaches as root, through Incus or a subnet scan: it bootstraps Python, converges the onboard baseline, creates the initial user with the client's key, writes the firewall's base fragment, switches the node to SSH as the initial user, and writes it into the onboard stage.
 
-```text
-Skipping admitted nodes (dev.example.org): onboarding contract nodes comes in a later kickoff.
-```
+An admitted node gets the same roles over the connection admission confirmed: SSH as `initial` at its admitted address, with strict host key checking, becoming root with the batch password. It keeps that address and the host key settings when it is written into the onboard stage, and `initial` keeps the batch password. The playbook's own logins to it are each tried once, so a refused login stops the node there. The last one is a new connection, made after sshd is configured, and a node that refuses it stays in `raw/admitted.yml`. Limit the run to one admitted node with `-l dev.example.org,localhost`.
+
+Before the run, know that `robertdebock.update` upgrades every package, and reboots a node that is not a container when any package changed. Its reboot waits for the node by connecting repeatedly.
 
 For a node reached through Incus, with the client inventory's Incus plugin:
 
@@ -228,5 +228,6 @@ table inet foomuuri
 
 | Version | Date | Change |
 | :-- | :-- | :-- |
+| 0.1.2 | 2026-11-30 | `10_onboard.yml` onboards admitted nodes, over their strict connection |
 | 0.1.1 | 2026-11-27 | From step six's run on example-org: the pre-commit hook's line-length warnings, which do not stop a commit, and `hosts: {}` when the moved node was the only admitted host |
 | 0.1.0 | 2026-11-27 | First version, for uc-controller 0.2.0: admitting from `candidates/`, the fully qualified name, admitting by address with `admit_client_domain`, moving a node admitted under its hostname, and the Foomuuri fragments of each stage. Admitted nodes are not onboarded yet |
