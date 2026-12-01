@@ -8,12 +8,13 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ### Added
 
+- `en/docs/sessions/2026-11-30--23-22-21-uc-controller-onboard-admitted-nodes-session.md`, the record of onboarding admitted nodes, with the second run still to do and the follow-ups.
 - `tests/test_onboard_playbook.py` runs `10_onboard.yml` offline, with stand-in `ssh` and `sudo` and every role replaced by a stub, and checks how admitted nodes and a node reached as root are connected to, and what is written into the client inventory.
 
 ### Changed
 
-- `10_onboard.yml` onboards admitted nodes: SSH as `initial` at the admitted address, strict host key checking against the client inventory's `ssh/known_hosts` throughout, and become with the batch password. The playbook's own logins to an admitted node are each tried once, and it is promoted only after a login over a new connection. Nodes reached as root are onboarded as before. Tested offline only.
-  Onboarding now applies its baseline to admitted nodes too. It is a server baseline, now also applied to desktops, and these parts are to be revisited. The effects are read from the roles, Ubuntu 24.04's packages and a `--check` run on Linux Mint 22.3, which stopped at `robertdebock.ntp`:
+- `10_onboard.yml` onboards admitted nodes: SSH as `initial` at the admitted address, strict host key checking against the client inventory's `ssh/known_hosts` throughout, and become with the batch password. The playbook's own logins to an admitted node are each tried once, and it is promoted only after a login over a new connection. Nodes reached as root keep their connection behaviour. Tested offline, and run once on a Linux Mint 22.3 laptop, where it succeeded. A second run, to show that nothing changes, is still to do.
+  Onboarding now applies its baseline to admitted nodes too. It is a server baseline, now also applied to desktops, and these parts are to be revisited. The effects are read from the roles, Ubuntu 24.04's packages and the two runs on that laptop, a `--check` run, which stopped at `robertdebock.ntp`, and the real one. They were not all checked on the laptop:
   - umask 0027, in `/etc/login.defs` and `/etc/profile.d/umask.sh`, in place of Mint's 022: files and directories made in sessions that use it are closed to other users, and their group cannot write to them. Existing files keep their modes.
   - The locale and time zone from the client inventory, such as `en_CA.UTF-8` and America/Toronto: `robertdebock.locale` installs `locales-all`, replaces the whole of `/etc/default/locale` with `LANG`, so other settings there are lost, and sets the time zone for the whole system. `robertdebock.ntp` sets the time zone as well.
   - `ntpsec` in place of `systemd-timesyncd`, which is removed, on nodes that are not containers. `robertdebock.ntp` writes `/etc/ntp.conf`, but Ubuntu's `ntpsec` reads `/etc/ntpsec/ntp.conf` (or one made from DHCP), so the role's servers and restrictions have no effect. The role's service name, `ntp`, is an alias of `ntpsec.service` that exists only while that is enabled.

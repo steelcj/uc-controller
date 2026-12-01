@@ -13,7 +13,7 @@ language: en-CA
 
 uc-node takes a node from raw to connected securely and hands it over with two records: the confirmation on the node, and a candidate in the client inventory's `candidates/`. uc-node's guide 4, Hand Over to the Fleet, ends there. This guide starts there. Admission, `ingress/playbooks/05_admit.yml`, reads the candidates of one batch, checks each node against the raw node contract and its candidate, and writes it into `raw/admitted.yml` and `ssh/known_hosts` under its fully qualified domain name. The guide then covers nodes uc-node did not build, moving a node admitted before 0.2.0 under its hostname alone, and what the firewall holds after onboarding, normalizing and specializing.
 
-`10_onboard.yml` onboards admitted nodes as well as nodes it reaches as root, through Incus or a subnet scan: see Onboard, normalize and specialize. Onboarding an admitted node has been tested offline, and not yet on a node.
+`10_onboard.yml` onboards admitted nodes as well as nodes it reaches as root, through Incus or a subnet scan: see Onboard, normalize and specialize. Onboarding an admitted node has been tested offline, and run once on a real node, a Linux Mint 22.3 laptop. A second run on it, to show that nothing changes, is still to do.
 
 The examples use the client `example-org`, whose inventory is `~/.private/uc/example-org/uc-inventory`, the node `dev.example.org` on Incus at `10.0.0.21`, and a uc-controller checkout at `~/uc-controller`. Batch names in commands are `raw-YYYY-MM-DD-NN`: put the batch's real name there. The register's `raw-1970-01-01-01` is for documents and tests only.
 
