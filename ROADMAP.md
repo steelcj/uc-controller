@@ -39,9 +39,11 @@ The no-`NOPASSWD` rule, PA-ESC-01 in the privileged access policy and RN-ACC-07 
 
 ## Onboarding
 
-### Onboard or retire dev.example.org
+### Replace dev.example.org with a new node
 
-On 2026-12-01, `dev.example.org` in example-org is still admitted, and not onboarded. Its Incus instance, `dev-example-org`, is stopped, not deleted. `10_onboard.yml` can now onboard admitted nodes, but has not been run on this one, so the onboard and normalize half of the handover's step six is still to do. uc-node's open items include retiring the instance. Decide first: start it and onboard it, or retire it and remove it from example-org's inventory.
+On 2026-12-01, `dev.example.org` in example-org is still admitted, and not onboarded. Its Incus instance, `dev-example-org`, is stopped, not deleted. One onboarding, with a scratch copy of the inventory, failed because the public key for `onboard/dev` starts with `sh-ed25519`, not `ssh-ed25519`. The instance was then restored from a snapshot, and the inventory was not changed. The operator thinks that key is deprecated, so build a new node with a new key rather than repairing this one. uc-node's open items include retiring the instance.
+
+On the new node, run the onboard and normalize half of the handover's step six, and the locale test: onboard it again with and without a restart in between. See the session report, `en/docs/sessions/2026-11-30--23-22-21-uc-controller-onboard-admitted-nodes-session.md`.
 
 ### Create the automation and administrator users, and remove initial
 

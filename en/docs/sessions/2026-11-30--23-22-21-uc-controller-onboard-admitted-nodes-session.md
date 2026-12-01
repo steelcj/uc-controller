@@ -1,7 +1,7 @@
 ---
 title: Onboard Admitted Nodes for uc-controller, Session
 description: The session that made 10_onboard.yml onboard nodes admitted by 05_admit.yml, what its check run and its two real runs on a Linux Mint 22.3 laptop showed, the one known exception, and the follow-ups.
-version: 0.1.2
+version: 0.1.3
 status: provisional
 date: 2026-12-01
 language: en-CA
@@ -152,6 +152,8 @@ Between the two boots, `update-locale` was run on the scratch `/etc/locale.conf`
 
 This shows that the mechanism works as described, not that it is what happened on the node, where neither the rule nor the symlink was checked. A whole onboarding after a reboot with no package updates was not run on it.
 
+**Debian 13 is probably affected too.** The Incus container `dev-example-org` has the same rule and symlink. `10_onboard.yml` was run on it once, with the code of `0d56301` and a scratch copy of its client inventory. `Configure locale.conf` reported a change, the run rebooted the container after its updates, and afterwards `/etc/default/locale` was a symlink again. The run then failed at the users role, for another reason: see follow-up 12. The onboardings meant to follow it, one of them straight after a restart, were not run. The container was restored to a snapshot taken before the test, and stopped. Its real client inventory was not changed.
+
 ## Left for normalize
 
 Normalize has not been run on this node. These are the ROADMAP's items, unchanged by this work:
@@ -164,22 +166,24 @@ OE-ACC-03 is to be retired in uc-contracts, as separate work.
 ## Follow-ups
 
 1. **A server baseline on desktops.** Onboarding applies a server baseline (umask, locale, `ntpsec`, cron, `unattended-upgrades`) to desktops too. Desktops may need their own onboard baseline options, like the `NOPASSWD` question. The changelog gives the effect of each, and of the Foomuuri firewall.
-   - **Locale, step 4's known exception.** On Mint, `robertdebock.locale` changes `/etc/default/locale` after every reboot, because systemd makes it a symlink to `/etc/locale.conf` again. Decide how desktops set their locale, for example by writing `/etc/locale.conf`, without editing the installed role. The cause is reproduced on the controller. Check on the node that it has the systemd rule and the symlink first.
+   - **Locale, step 4's known exception.** On Mint, `robertdebock.locale` changes `/etc/default/locale` after every reboot, because systemd makes it a symlink to `/etc/locale.conf` again. Decide how desktops set their locale, for example by writing `/etc/locale.conf`, without editing the installed role. The cause is reproduced on the controller. Check on the node that it has the systemd rule and the symlink first. Debian 13 has both, so this is probably not only a desktop question. Test whole onboardings on a new node with a new key, with and without a restart between them.
 2. **Automatic upgrades.** The auto_update role's `10periodic` sets `APT::Periodic::Unattended-Upgrade "0"`. The package's own `20auto-upgrades` is read later and sets `"1"` by default, so the role's value probably has no effect. Check with `apt-config dump APT::Periodic` on the node, then decide which is wanted.
 3. **The ntp role, left as it is.** It replaces `systemd-timesyncd` with `ntpsec` and writes `/etc/ntp.conf`, but Ubuntu 24.04's `ntpsec` reads `/etc/ntpsec/ntp.conf`, or one made from DHCP. The role's configuration has no effect. The service name it manages, `ntp`, is an alias that exists only while `ntpsec.service` is enabled. The role also stops a first `--check` run.
 4. **The onboarded guard, left as it is.** The probe in `10_onboard.yml` that skips a node already onboarded is commented out, so the guard never runs. Turned back on as written, it would skip every admitted node, since each already has `initial`. Remove it, or replace it with another test.
 5. **The reboot.** A failure after the upgrades and before the handlers run loses the reboot, and a rerun with nothing left to upgrade does not ask for it again. The reboot also reconnects repeatedly, against the rule of never retrying a login on an admitted node. Look at both again before onboarding a node with OpenSSH 10.
 6. **The inventory header.** `promote_node.py` drops the comment header of `onboard/<env>/hosts.yml` when it writes the file. It did so before this work.
-7. **The ROADMAP.** Done: its Onboard admitted nodes item is closed, by removing it, now that step 4 has passed. What it recorded that is still open has its own items: Onboard or retire dev.example.org, and Try the later fragments on an admitted node.
+7. **The ROADMAP.** Done: its Onboard admitted nodes item is closed, by removing it, now that step 4 has passed. What it recorded that is still open has its own items: Replace dev.example.org with a new node, and Try the later fragments on an admitted node.
 8. **The kickoff.** It is not in this branch. It names a real node, address and client, so replace those with safe values before committing it.
 9. **Admission exits 0 on `not-contract`.** A candidate of the batch, from `candidates/`, that cannot be admitted should fail the run. Its exit code alone reads as success.
 10. **Admission hides SSH's errors.** It reports only the last line SSH wrote, which hides an earlier line such as `agent refused operation`. Report them all.
 11. **Test the key before connecting.** A key that the agent lists may still not sign. Test it locally, with `ssh-keygen -Y sign`, before a login that is tried only once.
+12. **Check public keys before onboarding.** In example-org's client inventory, the key in `onboard_initial_authorized_keys` for `onboard/dev` starts with `sh-ed25519`, not `ssh-ed25519`. Nothing refused it until the users role, after the updates, the reboot and the firewall. Have `check_inventory.py` or the start of `10_onboard.yml` refuse a key that `ssh-keygen -l` cannot read. The inventory is left as it is: the operator thinks the key is deprecated, so a new node would have a new key.
 
 ## Changelog
 
 | Version | Date | Change |
 | :-- | :-- | :-- |
+| 0.1.3 | 2026-12-01 | One onboarding on a Debian 13 container, which failed at a mistyped public key. Debian 13 is probably affected by the locale change too. Follow-up 12 added |
 | 0.1.2 | 2026-12-01 | The cause of the locale change, reproduced on the controller. What was still open in the closed ROADMAP item has its own items |
 | 0.1.1 | 2026-12-01 | Step 4 passed, with the locale task as a known exception. Follow-ups 9 to 11 added, and 7 done |
 | 0.1.0 | 2026-11-30 | First version, after step 3. Step 4 has not been run |

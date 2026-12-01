@@ -1,7 +1,7 @@
 ---
 title: Admit and Onboard
 description: What uc-controller does with a node after uc-node hands it over: admitting the candidates of one batch from the client inventory's candidates/, the fully qualified name an admitted node takes, admitting a node uc-node did not build, moving a node admitted under its hostname alone, and the Foomuuri fragments each later stage writes.
-version: 0.1.4
+version: 0.1.5
 status: provisional
 date: 2026-12-01
 language: en-CA
@@ -13,7 +13,7 @@ language: en-CA
 
 uc-node takes a node from raw to connected securely and hands it over with two records: the confirmation on the node, and a candidate in the client inventory's `candidates/`. uc-node's guide 4, Hand Over to the Fleet, ends there. This guide starts there. Admission, `ingress/playbooks/05_admit.yml`, reads the candidates of one batch, checks each node against the raw node contract and its candidate, and writes it into `raw/admitted.yml` and `ssh/known_hosts` under its fully qualified domain name. The guide then covers nodes uc-node did not build, moving a node admitted before 0.2.0 under its hostname alone, and what the firewall holds after onboarding, normalizing and specializing.
 
-`10_onboard.yml` onboards admitted nodes as well as nodes it reaches as root, through Incus or a subnet scan: see Onboard, normalize and specialize. Onboarding an admitted node has been tested offline, and run twice on a real node, a Linux Mint 22.3 laptop. The second run passed with one known exception: on Mint, the locale task changes after every reboot, because of a systemd symlink. That cause was reproduced on scratch files on the controller, also Mint 22.3, and not checked on the laptop: see `en/docs/sessions/2026-11-30--23-22-21-uc-controller-onboard-admitted-nodes-session.md`.
+`10_onboard.yml` onboards admitted nodes as well as nodes it reaches as root, through Incus or a subnet scan: see Onboard, normalize and specialize. Onboarding an admitted node has been tested offline, and run twice on a real node, a Linux Mint 22.3 laptop. The second run passed with one known exception: on Mint, the locale task changes after every reboot, because of a systemd symlink. That cause was reproduced on scratch files on the controller, also Mint 22.3, and not checked on the laptop. Debian 13 has the same systemd rule, so it is probably affected too: see `en/docs/sessions/2026-11-30--23-22-21-uc-controller-onboard-admitted-nodes-session.md`.
 
 The examples use the client `example-org`, whose inventory is `~/.private/uc/example-org/uc-inventory`, the node `dev.example.org` on Incus at `10.0.0.21`, and a uc-controller checkout at `~/uc-controller`. Batch names in commands are `raw-YYYY-MM-DD-NN`: put the batch's real name there. The register's `raw-1970-01-01-01` is for documents and tests only.
 
@@ -228,6 +228,7 @@ table inet foomuuri
 
 | Version | Date | Change |
 | :-- | :-- | :-- |
+| 0.1.5 | 2026-12-01 | Debian 13 is probably affected by the locale exception too |
 | 0.1.4 | 2026-12-01 | How the cause of the locale exception was found |
 | 0.1.3 | 2026-12-01 | Onboarding an admitted node has been run twice on a real node, with one known exception |
 | 0.1.2 | 2026-11-30 | `10_onboard.yml` onboards admitted nodes, over their strict connection |
