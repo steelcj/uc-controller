@@ -1,9 +1,9 @@
 ---
 title: Onboard Admitted Nodes for uc-controller, Session
-description: The session that made 10_onboard.yml onboard nodes admitted by 05_admit.yml, what its check run and its real run on a Linux Mint 22.3 laptop showed, the second run still to do, and the follow-ups.
-version: 0.1.0
+description: The session that made 10_onboard.yml onboard nodes admitted by 05_admit.yml, what its check run and its two real runs on a Linux Mint 22.3 laptop showed, the one known exception, and the follow-ups.
+version: 0.1.1
 status: provisional
-date: 2026-11-30
+date: 2026-12-01
 language: en-CA
 ---
 
@@ -11,16 +11,16 @@ language: en-CA
 
 ## Abstract
 
-`10_onboard.yml` now onboards nodes admitted by `05_admit.yml`. It was run once on a real node, a Linux Mint 22.3 laptop that uc-node built on its ssh platform. The run succeeded, and the laptop is in its client inventory's `onboard/dev` stage. **Step 4, onboarding it a second time, has not been run**, so it is not yet shown that a second run changes nothing. The work is on the branch `feat/onboard-admitted-nodes`, not pushed or merged.
+`10_onboard.yml` now onboards nodes admitted by `05_admit.yml`. It was run twice on a real node, a Linux Mint 22.3 laptop that uc-node built on its ssh platform. Both runs succeeded, and the laptop is in its client inventory's `onboard/dev` stage. **Step 4, onboarding it a second time, passed with one known exception**: on Mint, the locale task changes after every reboot, because of a systemd symlink. Package updates, and the reboot they caused, also counted as changes. The work is on the branch `feat/onboard-admitted-nodes`, for the operator to review and merge.
 
-In this record the node is `dev.example.org`, its client inventory is `~/.private/uc/example-org/uc-inventory`, and its batch is `raw-YYYY-MM-DD-NN`. The full output of both runs, and the step 4 commands with their real values, are kept privately by the operator.
+In this record the node is `dev.example.org`, its client inventory is `~/.private/uc/example-org/uc-inventory`, and its batch is `raw-YYYY-MM-DD-NN`. The full output of every run, and the step 4 commands with their real values, are kept privately by the operator.
 
 ## Contents
 
 - [What changed](#what-changed)
 - [What the runs showed](#what-the-runs-showed)
 - [Not checked](#not-checked)
-- [Step 4, not yet run](#step-4-not-yet-run)
+- [Step 4, the second onboarding](#step-4-the-second-onboarding)
 - [Left for normalize](#left-for-normalize)
 - [Follow-ups](#follow-ups)
 - [Changelog](#changelog)
@@ -31,7 +31,7 @@ In this record the node is `dev.example.org`, its client inventory is `~/.privat
 | :-- | :-- |
 | `100924f` | `10_onboard.yml` onboards the `admitted` group, with `tests/test_onboard_playbook.py` |
 | `349b1c7` | The README, the changelog and the admit and onboard guide follow |
-| `84dc3da` | The openssh service name, and `users_cron_allow: false`. Both runs used this commit |
+| `84dc3da` | The openssh service name, and `users_cron_allow: false`. Steps 2 and 3 used this commit |
 | `a529858` | The changelog lists what onboarding now applies to admitted nodes |
 
 For an admitted node:
@@ -66,19 +66,15 @@ Run once, without `--check`, in just under three minutes. It exited 0: `ok=198 c
 
 ## Not checked
 
-- That a second run changes nothing: step 4.
+- The cause of the locale change, on the node itself: see step 4.
 - That `initial`'s batch password still works. The role was given no password to set, but `initial` now has `NOPASSWD`, so the final sudo check does not test it.
 - That the clock synchronizes under `ntpsec`.
 - What the firewall blocks. Only SSH through it was shown to work.
 - Whether automatic upgrades are on. The packages say they are by default: see the follow-ups.
 
-## Step 4, not yet run
+## Step 4, the second onboarding
 
-It needs the operator's go-ahead. Running `10_onboard.yml` again as things stand would not touch the node, which is no longer in `raw`, so it would show nothing. The node is demoted, admitted again and onboarded again. The promotion from step 3 is already committed.
-
-**No `known_hosts` entry needs removing.** After the demotion, admission treats the node as new. It checks the scanned keys against the node's confirmation and its candidate's fingerprint, and rewrites the same marked block. With unchanged keys, `ssh/known_hosts` should show no diff.
-
-Run these one part at a time, from the root of the checkout with this work. Report after each playbook run, and stop if one fails:
+Run on 2026-12-01, at `61c05b8`. **Passed, with one known exception**: the locale task, below. Running `10_onboard.yml` again by itself would not have touched the node, which was no longer in `raw`, so it was demoted, admitted again and onboarded again:
 
 ```sh
 inv=~/.private/uc/example-org/uc-inventory
@@ -109,7 +105,39 @@ git -C "$inv" add raw/admitted.yml onboard/dev/hosts.yml
 git -C "$inv" commit -m "Onboard dev.example.org again"
 ```
 
-Expect `changed=1`, not 0: the task that writes the promotion, on the workstation, always reports a change. Any other change needs explaining. New package upgrades would count too, and reboot the node again.
+Before the last commit, set `UC_CONTROLLER` as above in the same shell: the client inventory's pre-commit hook needs it.
+
+**Admission took two attempts.**
+
+- The first ran once, at 08:50. SSH as `initial` was refused, and the node was reported as `not-contract`. Nothing was written to the client inventory, yet the playbook exited 0. It was not retried at once.
+- A local signing test on the controller then failed with `agent refused operation`: the agent listed the batch key but would not sign with it. The first attempt had checked only that the key was listed. That run kept only SSH's last error line, so the agent's refusal is the likely cause and not a proven one.
+- With the operator's go-ahead, the signing test was repeated and passed, and admission ran once more, at 08:52. The node was admitted as new. Only `raw_node_admitted` differed from the first admission, and `ssh/known_hosts` did not change.
+
+**The onboarding** ran once, from 08:53 to 09:00, after another signing test passed. It exited 0: `ok=192 changed=5 failed=0 unreachable=0`. The last login, over a new connection, and sudo both succeeded.
+
+| Change | Reason |
+| :-- | :-- |
+| The promotion, written on the workstation | Always reports a change |
+| Package upgrades | New updates. The log does not list them |
+| The update role's reboot, 24 seconds | The upgrades |
+| `robertdebock.locale`, `Configure locale.conf` | The known exception |
+| `robertdebock.locale`, `Localectl set-locale` | The handler of the task above |
+
+The openssh, fail2ban, foomuuri and users tasks reported no change. The bootstrap package task took 4 minutes 49 seconds. Its first refresh of the package lists failed on a file of unexpected size from the Ubuntu archive, and it succeeded after a retry. The log does not show how much of that time the failure cost.
+
+In `onboard/dev/hosts.yml`, only `raw_node_admitted` differs from step 3. The promotion is committed in the client inventory.
+
+### The known exception: locale
+
+On Mint, the locale task changes after every reboot, because of a systemd symlink:
+
+1. `/usr/lib/tmpfiles.d/debian.conf` has the rule `L+ /etc/default/locale - - - - ../locale.conf`, which makes that path a symlink to `/etc/locale.conf` at each boot.
+2. `robertdebock.locale` writes its template to `/etc/default/locale`. Ansible replaces the symlink with a regular file, and reports a change.
+3. The next boot makes the symlink again, so the next onboarding changes it again.
+
+The handler's `update-locale` writes to `/etc/locale.conf` by default, so the language setting probably survives a reboot.
+
+This is read from the role, Ansible's default for a symlink, and the files of the controller, which also runs Linux Mint 22.3. It was not checked on the node. An onboarding after a reboot with no package updates was not run.
 
 ## Left for normalize
 
@@ -123,16 +151,21 @@ OE-ACC-03 is to be retired in uc-contracts, as separate work.
 ## Follow-ups
 
 1. **A server baseline on desktops.** Onboarding applies a server baseline (umask, locale, `ntpsec`, cron, `unattended-upgrades`) to desktops too. Desktops may need their own onboard baseline options, like the `NOPASSWD` question. The changelog gives the effect of each, and of the Foomuuri firewall.
+   - **Locale, step 4's known exception.** On Mint, `robertdebock.locale` changes `/etc/default/locale` after every reboot, because systemd makes it a symlink to `/etc/locale.conf` again. Decide how desktops set their locale, for example by writing `/etc/locale.conf`, without editing the installed role. Confirm the cause on the node first.
 2. **Automatic upgrades.** The auto_update role's `10periodic` sets `APT::Periodic::Unattended-Upgrade "0"`. The package's own `20auto-upgrades` is read later and sets `"1"` by default, so the role's value probably has no effect. Check with `apt-config dump APT::Periodic` on the node, then decide which is wanted.
 3. **The ntp role, left as it is.** It replaces `systemd-timesyncd` with `ntpsec` and writes `/etc/ntp.conf`, but Ubuntu 24.04's `ntpsec` reads `/etc/ntpsec/ntp.conf`, or one made from DHCP. The role's configuration has no effect. The service name it manages, `ntp`, is an alias that exists only while `ntpsec.service` is enabled. The role also stops a first `--check` run.
 4. **The onboarded guard, left as it is.** The probe in `10_onboard.yml` that skips a node already onboarded is commented out, so the guard never runs. Turned back on as written, it would skip every admitted node, since each already has `initial`. Remove it, or replace it with another test.
 5. **The reboot.** A failure after the upgrades and before the handlers run loses the reboot, and a rerun with nothing left to upgrade does not ask for it again. The reboot also reconnects repeatedly, against the rule of never retrying a login on an admitted node. Look at both again before onboarding a node with OpenSSH 10.
 6. **The inventory header.** `promote_node.py` drops the comment header of `onboard/<env>/hosts.yml` when it writes the file. It did so before this work.
-7. **The ROADMAP.** Its Onboard admitted nodes item still describes the old behaviour, and asks for the Python bootstrap to be skipped, which was decided against. Close it once step 4 passes.
+7. **The ROADMAP.** Done: its Onboard admitted nodes item is closed, by removing it, now that step 4 has passed.
 8. **The kickoff.** It is not in this branch. It names a real node, address and client, so replace those with safe values before committing it.
+9. **Admission exits 0 on `not-contract`.** A candidate of the batch, from `candidates/`, that cannot be admitted should fail the run. Its exit code alone reads as success.
+10. **Admission hides SSH's errors.** It reports only the last line SSH wrote, which hides an earlier line such as `agent refused operation`. Report them all.
+11. **Test the key before connecting.** A key that the agent lists may still not sign. Test it locally, with `ssh-keygen -Y sign`, before a login that is tried only once.
 
 ## Changelog
 
 | Version | Date | Change |
 | :-- | :-- | :-- |
+| 0.1.1 | 2026-12-01 | Step 4 passed, with the locale task as a known exception. Follow-ups 9 to 11 added, and 7 done |
 | 0.1.0 | 2026-11-30 | First version, after step 3. Step 4 has not been run |
