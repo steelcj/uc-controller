@@ -1,6 +1,6 @@
 # uc-controller
 
-Keeps every production machine of a customer in its intended state. A conventional Ansible project: `ansible.cfg`, and one inventory per customer in `inventory/<customer-name>/`. Playbooks, in `playbooks/`, and `requirements.yml` are added as they are written.
+Keeps every production machine of a customer in its intended state. A conventional Ansible project: `ansible.cfg`, playbooks in `playbooks/`, the roles they use in `requirements.yml`, and one inventory per customer in `inventory/<customer-name>/`.
 
 A customer is the person or organisation whose machines these are, such as `christopher-steel`. Each customer inventory is its own private git repository, so `inventory/` is in `.gitignore`.
 
@@ -12,13 +12,21 @@ New machines are made ready for production by uc-node first, with `new-node.yml`
 uc-controller/:
   - ansible.cfg
   - .gitignore                   # /inventory/
+  - requirements.yml
+  - site.yml                     # normalize.yml, then specialize.yml
   - README.md
+  - playbooks/:
+      - normalize.yml
+      - specialize.yml
+      - templates/:
+          - website.caddy.j2
   - inventory/:
       - <customer-name>/:        # its own private git repository
           - hosts.yml
           - known_hosts
           - group_vars/:
               - all.yml
+              - webservers.yml
           - host_vars/: []
 ```
 
@@ -31,6 +39,8 @@ If you are starting from the beginning by setting up a new customer with a new n
 3. **uc-controller, "Adding a machine"**. Put the address in `hosts.yml`, and the host key in `known_hosts`.
 4. **uc-controller, "Making the machine ready for production"**. Load the automation key into the SSH agent, and run `new-node.yml`.
 5. **uc-node, the checks after the run**, in "Testing on an Incus container".
+6. **uc-controller, "Normalizing"**. Apply the baseline every machine gets.
+7. **uc-controller, "Specializing"**. Give each machine its jobs, such as serving websites.
 
 ## Setting up a customer
 
@@ -87,6 +97,10 @@ ansible_user: "{{ automation_user }}"
 ansible_become_password: "{{ automation_user_password }}"
 ansible_ssh_private_key_file: ~/.ssh/christopher-steel-automation
 ansible_ssh_common_args: "-o UserKnownHostsFile={{ inventory_dir }}/known_hosts -o StrictHostKeyChecking=yes"
+
+locale_lang: en_CA.UTF-8
+locale_timezone: America/Toronto
+ntp_timezone: "{{ locale_timezone }}"
 ```
 
 Every connection uses the automation user, its key, and the customer's own `known_hosts`. uc-node's `new-node.yml` connects as the initial user instead, for its first play only.
@@ -141,7 +155,7 @@ The key's randomart image is:
 
 ## Adding a machine
 
-Add the machine to `hosts.yml`, in the groups for the jobs it will do, with its own address. For an Incus container, `incus list <name> -c n4` shows it; each new container gets a new address.
+Add the machine to `hosts.yml`, in the groups for the jobs it will do, with its own address. A web server goes in the group for its web server software, such as `caddy`, inside `webservers`. For an Incus container, `incus list <name> -c n4` shows it; each new container gets a new address.
 
 ```bash
 incus list web1 -c n4
@@ -170,9 +184,11 @@ Content example:
 # uc-controller/inventory/christopher-steel/hosts.yml
 #
 webservers:
-  hosts:
-    web1:
-      ansible_host: 10.119.134.69
+  children:
+    caddy:
+      hosts:
+        web1:
+          ansible_host: 10.119.134.69
 ```
 
 Add its host key to `known_hosts`, after comparing its fingerprint with the one shown at the machine's console. SSH looks the key up by the address in `ansible_host`, so scan that address:
@@ -275,4 +291,122 @@ If all goes well you can commit your changes to the customer's inventory reposit
 ```sh
 git -C inventory/christopher-steel add -A
 git -C inventory/christopher-steel commit -m "Add web1"
+```
+
+## Normalizing
+
+`playbooks/normalize.yml` applies the baseline every machine gets, with robertdebock roles: updates and automatic updates, locale, time, logging, fail2ban and kernel settings. It runs as the automation user, and can be run at any time. A later run applies only what has drifted from the baseline.
+
+Install the roles it uses, once, and again whenever `requirements.yml` changes:
+
+```sh
+ansible-galaxy install -r requirements.yml
+```
+
+Run it against the customer:
+
+```sh
+ansible-playbook -i inventory/christopher-steel playbooks/normalize.yml
+```
+
+Logs are kept on the machine: the playbook forwards none, and new log files are closed to other users. robertdebock.update reboots the machine when an update needs it.
+
+## Specializing
+
+`playbooks/specialize.yml` gives each machine the jobs its groups name. It can be run at any time.
+
+### The firewall
+
+The first play opens the firewall for each machine's jobs, with robertdebock.firewall. It allows SSH, plus every `firewall_services_<group>` list the machine has. A group that needs open ports sets its own list in its `group_vars`, such as `firewall_services_webservers`.
+
+### Web servers
+
+`webservers` holds what every web server has, whatever software runs it: its open ports, and its websites. Each software has its own group inside it. Today that is `caddy`; `apache` or `nginx` would sit beside it, each with a play of its own in `specialize.yml`.
+
+```bash
+nano inventory/christopher-steel/group_vars/webservers.yml
+```
+
+`inventory/christopher-steel/group_vars/webservers.yml`:
+
+```yaml
+---
+#
+# inventory/christopher-steel/group_vars/webservers.yml
+#
+firewall_services_webservers:
+  - name: http
+  - name: https
+
+websites:
+  - name: chrissteel.com
+    aliases: [www.chrissteel.com]
+    tls: none
+  - name: vishpala.com
+    aliases: [www.vishpala.com]
+    tls: none
+  - name: imata.ca
+    aliases: [www.imata.ca]
+    tls: none
+```
+
+Each website has a `name`, its domain, and may have `aliases`, which redirect to the name. `tls` says how it gets its certificate:
+
+| `tls` | Meaning |
+| :-- | :-- |
+| `auto`, the default | Caddy gets a public certificate. The name needs a DNS record pointing at the machine, and ports 80 and 443 reachable from the internet. |
+| `internal` | Caddy's own certificate authority, for test machines that should still use HTTPS. |
+| `none` | Plain HTTP, for test machines. |
+
+The `caddy` play applies steelcj.caddy, then gives each website a folder under `/srv/www/`, a placeholder page while it has no content, and a Caddy site in `/etc/caddy/sites.d/`. Caddy checks its whole configuration before every reload. Website folders belong to the `caddy` group with the setgid bit, `2750`, so files published into them stay readable by Caddy under the machine's 0027 umask.
+
+Install the roles, if `requirements.yml` has changed, then run it:
+
+```sh
+ansible-galaxy install -r requirements.yml
+ansible-playbook -i inventory/christopher-steel playbooks/specialize.yml
+```
+
+graph check
+
+```bash
+ansible-inventory -i inventory/christopher-steel --graph
+```
+
+Output example:
+
+```bash
+@all:
+  |--@ungrouped:
+  |--@webservers:
+  |  |--@caddy:
+  |  |  |--web1
+```
+
+
+
+Check each website, by its name, from the controller:
+
+```sh
+curl -H 'Host: chrissteel.com' http://10.119.134.69/
+curl -H 'Host: vishpala.com' http://10.119.134.69/
+curl -H 'Host: imata.ca' http://10.119.134.69/
+```
+
+Output example:
+
+```bash
+<!doctype html><title>chrissteel.com</title><p>chrissteel.com on web1</p>
+<!doctype html><title>vishpala.com</title><p>vishpala.com on web1</p>
+<!doctype html><title>imata.ca</title><p>imata.ca on web1</p>
+```
+
+Each returns its own placeholder page.
+
+## Everything at once
+
+`site.yml` runs `normalize.yml`, then `specialize.yml`:
+
+```sh
+ansible-playbook -i inventory/christopher-steel site.yml
 ```

@@ -1,0 +1,84 @@
+---
+# Give each machine the jobs its groups name. Safe to run at any time:
+#
+#   ansible-playbook -i inventory/<customer-name> playbooks/specialize.yml
+
+- name: Open the firewall for each machine's jobs
+  hosts: all
+  become: true
+  vars:
+    # SSH, plus every firewall_services_<group> list the machine has,
+    # such as firewall_services_webservers.
+    firewall_services: >-
+      {{ [{'name': 'ssh'}]
+         + (query('ansible.builtin.vars', *query('ansible.builtin.varnames', '^firewall_services_.+')) | flatten) }}
+
+  roles:
+    - robertdebock.firewall
+
+- name: Serve websites with Caddy
+  hosts: caddy
+  become: true
+
+  roles:
+    - steelcj.caddy
+
+  tasks:
+    - name: The folder that holds the websites
+      ansible.builtin.file:
+        path: /srv/www
+        state: directory
+        owner: root
+        group: caddy
+        mode: "0750"
+
+    # setgid, so published files inherit the caddy group and stay readable
+    # by Caddy under the 0027 umask.
+    - name: A folder for each website
+      ansible.builtin.file:
+        path: "/srv/www/{{ item.name }}"
+        state: directory
+        owner: root
+        group: caddy
+        mode: "2750"
+      loop: "{{ websites }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: A placeholder page for a website with no content yet
+      ansible.builtin.copy:
+        dest: "/srv/www/{{ item.name }}/index.html"
+        content: "<!doctype html><title>{{ item.name }}</title><p>{{ item.name }} on {{ inventory_hostname }}</p>\n"
+        force: false
+        owner: root
+        group: caddy
+        mode: "0640"
+      loop: "{{ websites }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: A Caddy site for each website
+      ansible.builtin.template:
+        src: website.caddy.j2
+        dest: "/etc/caddy/sites.d/{{ item.name }}.caddy"
+        owner: root
+        group: caddy
+        mode: "0640"
+      loop: "{{ websites }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Reload Caddy
+
+  handlers:
+    - name: Check the whole configuration before reloading
+      ansible.builtin.command:
+        argv: [/usr/sbin/runuser, -u, caddy, --, /usr/bin/env, HOME=/var/lib/caddy,
+               /usr/bin/caddy, validate, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+      changed_when: false
+      listen: Reload Caddy
+
+    - name: Reload Caddy
+      ansible.builtin.systemd_service:
+        name: caddy.service
+        state: reloaded
+      listen: Reload Caddy

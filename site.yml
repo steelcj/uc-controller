@@ -1,0 +1,10 @@
+---
+# Bring every machine of a customer to its intended state:
+#
+#   ansible-playbook -i inventory/<customer-name> site.yml
+
+- name: Apply the baseline
+  ansible.builtin.import_playbook: playbooks/normalize.yml
+
+- name: Give each machine its jobs
+  ansible.builtin.import_playbook: playbooks/specialize.yml

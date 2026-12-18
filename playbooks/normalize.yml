@@ -1,0 +1,25 @@
+---
+# playbooks/normalize.yml
+#
+# Apply the baseline every machine gets. Safe to run at any time:
+#
+#   ansible-playbook -i inventory/<customer-name> playbooks/normalize.yml
+
+- name: Apply the baseline
+  hosts: all
+  become: true
+  vars:
+    # The role's default forwards every log to an example server. Forward
+    # none, unless a customer sets its own list.
+    rsyslog_remotes: []
+    # New log files are closed to other users.
+    rsyslog_filecreatemode: "0640"
+
+  roles:
+    - robertdebock.update
+    - robertdebock.auto_update
+    - robertdebock.locale
+    - robertdebock.ntp
+    - robertdebock.rsyslog
+    - robertdebock.fail2ban
+    - robertdebock.sysctl

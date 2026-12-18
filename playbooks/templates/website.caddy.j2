@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+{% set tls = item.tls | default('auto') %}
+{% set scheme = 'http://' if tls == 'none' else '' %}
+{{ scheme }}{{ item.name }} {
+	root * /srv/www/{{ item.name }}
+	file_server
+{% if tls == 'internal' %}
+	tls internal
+{% endif %}
+}
+{% for alias in item.aliases | default([]) %}
+
+{{ scheme }}{{ alias }} {
+{% if tls == 'internal' %}
+	tls internal
+{% endif %}
+	redir {{ 'http://' if tls == 'none' else 'https://' }}{{ item.name }}{uri} permanent
+}
+{% endfor %}
