@@ -6,6 +6,8 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 ### Added
 
 - `playbooks/normalize.yml`, the baseline every machine gets, with robertdebock.update, auto_update, locale, ntp, rsyslog, fail2ban and sysctl. Logs are not forwarded, and new log files are closed to other users.
