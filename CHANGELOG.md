@@ -6,6 +6,8 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
 Created basic controller structure and tested with uc-node to spin up incus test container:
 * modified:   .gitignore
 * modified:   README.md
