@@ -1,3 +1,5 @@
+# Each customer inventory is its own private git repository.
+/inventory/
 # Release artifacts, built by scripts/publish-release.py.
 [0-9]*.[0-9]*.[0-9]*/
 .venv/
