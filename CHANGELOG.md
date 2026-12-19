@@ -6,6 +6,10 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added Feature Publish
+
 ## [0.2.1] - 2026-12-18
 
 ### Added
