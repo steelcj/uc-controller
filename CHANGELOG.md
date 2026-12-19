@@ -6,6 +6,8 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
 ### Added
 
 - Publishers: one user per publisher, made with robertdebock.users from the customer's `publishers` list, with no sudo and only its own keys. Each website names its publisher with `publisher`, and several websites can share one.
