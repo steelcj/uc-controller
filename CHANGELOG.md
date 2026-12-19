@@ -6,6 +6,19 @@ Write entries in the Unreleased section below as work happens. `scripts/cut-rele
 
 ## [Unreleased]
 
+### Added
+
+- Publishers: one user per publisher, made with robertdebock.users from the customer's `publishers` list, with no sudo and only its own keys. Each website names its publisher with `publisher`, and several websites can share one.
+- Caddy is a member of every publisher's group, and is restarted, after a configuration check, when it joins a new one.
+- rsync on every `caddy` machine, which publishers use to upload websites.
+- `robertdebock.users` 6.6.0 in `requirements.yml`.
+- README: publishing a website with rsync, and HTTPS on a test machine with `tls: internal`, Caddy's root certificate, and the redirect from HTTP.
+
+### Changed
+
+- Each website's folder belongs to its publisher and the publisher's group, `0750`, instead of `root:caddy` with setgid, so files a publisher uploads, at any depth, stay readable by Caddy and by no one else.
+- `/srv/www` is `0751`, so publishers can reach their own folders without seeing the others.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

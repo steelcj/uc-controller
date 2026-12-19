@@ -321,36 +321,47 @@ The first play opens the firewall for each machine's jobs, with robertdebock.fir
 
 ### Web servers
 
-`webservers` holds what every web server has, whatever software runs it: its open ports, and its websites. Each software has its own group inside it. Today that is `caddy`; `apache` or `nginx` would sit beside it, each with a play of its own in `specialize.yml`.
+`webservers` holds what every web server has, whatever software runs it: its open ports, its publishers and its websites. Each software has its own group inside it. Today that is `caddy`; `apache` or `nginx` would sit beside it, each with a play of its own in `specialize.yml`.
 
-```bash
+```sh
 nano inventory/christopher-steel/group_vars/webservers.yml
 ```
+
+
 
 `inventory/christopher-steel/group_vars/webservers.yml`:
 
 ```yaml
 ---
-#
-# inventory/christopher-steel/group_vars/webservers.yml
-#
 firewall_services_webservers:
   - name: http
   - name: https
 
+publishers:
+  - name: chrissteel
+    authorized_keys:
+      - "{{ lookup('ansible.builtin.file', '~/.ssh/chrissteel-publish.pub') }}"
+  - name: vishpala
+    authorized_keys:
+      - "{{ lookup('ansible.builtin.file', '~/.ssh/vishpala-publish.pub') }}"
+
 websites:
   - name: chrissteel.com
+    publisher: chrissteel
     aliases: [www.chrissteel.com]
     tls: none
   - name: vishpala.com
-    aliases: [www.vishpala.com]
+    publisher: vishpala
     tls: none
   - name: imata.ca
+    publisher: chrissteel
     aliases: [www.imata.ca]
-    tls: none
+    tls: none    
 ```
 
-Each website has a `name`, its domain, and may have `aliases`, which redirect to the name. `tls` says how it gets its certificate:
+Each publisher is a user who uploads the content of its websites. It has no sudo, logs in with its key only, and can write to its own websites only. Several websites can share one publisher, such as all the websites of one person.
+
+Each website has a `name`, its domain, and a `publisher`, and may have `aliases`, which redirect to the name. `tls` says how it gets its certificate:
 
 | `tls` | Meaning |
 | :-- | :-- |
@@ -358,7 +369,16 @@ Each website has a `name`, its domain, and may have `aliases`, which redirect to
 | `internal` | Caddy's own certificate authority, for test machines that should still use HTTPS. |
 | `none` | Plain HTTP, for test machines. |
 
-The `caddy` play applies steelcj.caddy, then gives each website a folder under `/srv/www/`, a placeholder page while it has no content, and a Caddy site in `/etc/caddy/sites.d/`. Caddy checks its whole configuration before every reload. Website folders belong to the `caddy` group with the setgid bit, `2750`, so files published into them stay readable by Caddy under the machine's 0027 umask.
+The `caddy` play applies steelcj.caddy, creates the publishers with robertdebock.users, then gives each website a folder under `/srv/www/`, a placeholder page while it has no content, and a Caddy site in `/etc/caddy/sites.d/`. Caddy checks its whole configuration before every reload.
+
+Each website's folder belongs to its publisher and the publisher's own group, `0750`, so everything the publisher uploads takes that group. The `caddy` user is a member of every publisher's group, so Caddy can read every website, and publishers cannot read each other's. Caddy is restarted when it joins a new group, since a process picks up new groups only when it starts. `/srv/www` itself is `0751`, so publishers can reach their own folders without seeing the others.
+
+Make each publisher's key before running the playbook:
+
+```sh
+ssh-keygen -t ed25519 -f ~/.ssh/chrissteel-publish -C chrissteel-publish
+ssh-keygen -t ed25519 -f ~/.ssh/vishpala-publish -C vishpala-publish
+```
 
 Install the roles, if `requirements.yml` has changed, then run it:
 
@@ -367,41 +387,136 @@ ansible-galaxy install -r requirements.yml
 ansible-playbook -i inventory/christopher-steel playbooks/specialize.yml
 ```
 
-graph check
-
-```bash
-ansible-inventory -i inventory/christopher-steel --graph
-```
-
-Output example:
-
-```bash
-@all:
-  |--@ungrouped:
-  |--@webservers:
-  |  |--@caddy:
-  |  |  |--web1
-```
-
-
-
 Check each website, by its name, from the controller:
 
 ```sh
 curl -H 'Host: chrissteel.com' http://10.119.134.69/
 curl -H 'Host: vishpala.com' http://10.119.134.69/
-curl -H 'Host: imata.ca' http://10.119.134.69/
+```
+
+Each returns its own placeholder page.
+
+### HTTPS on a test machine
+
+A test machine has no public DNS name, so Caddy cannot get a public certificate for it. With `tls: internal`, Caddy acts as its own certificate authority instead, and everything else works as in production: each website is served over HTTPS, and plain HTTP redirects to it.
+
+Set `tls: internal` for each website in `webservers.yml`, then run `specialize.yml`. After the reload, Caddy issues a certificate for each name and alias, which its log shows:
+
+```sh
+incus exec web1 -- journalctl -u caddy -n 30 --no-pager
+```
+
+The `stapling OCSP` warnings in it are expected: Caddy's own authority has no OCSP server.
+
+Caddy creates its authority the first time a website asks for `tls: internal`. Copy its root certificate to the controller:
+
+```sh
+incus file pull web1/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ~/web1-caddy-root.crt
+```
+
+Check a website over HTTPS. `--resolve` stands in for DNS, and `--cacert` trusts Caddy's authority for this request only:
+
+```sh
+curl --cacert ~/web1-caddy-root.crt --resolve chrissteel.com:443:10.119.134.69 https://chrissteel.com/
+```
+
+It returns the website's page, with no certificate error.
+
+Check that plain HTTP redirects:
+
+```sh
+curl -I -H 'Host: chrissteel.com' http://10.119.134.69/
 ```
 
 Output example:
 
-```bash
-<!doctype html><title>chrissteel.com</title><p>chrissteel.com on web1</p>
-<!doctype html><title>vishpala.com</title><p>vishpala.com on web1</p>
-<!doctype html><title>imata.ca</title><p>imata.ca on web1</p>
+```text
+HTTP/1.1 308 Permanent Redirect
+Connection: close
+Location: https://chrissteel.com/
+Server: Caddy
 ```
 
-Each returns its own placeholder page.
+To use a browser, add the names to `/etc/hosts` on the controller, and import `web1-caddy-root.crt` as a certificate authority in the browser's certificate settings.
+
+### Publishing a website
+
+#### Adding the publishers key to the SSH agent
+
+Ansible cannot type the key's passphrase, so load the key into the SSH agent before running playbooks. Here it stays in memory for four hours:
+
+    ssh-add -t 4h ~/.ssh/chrissteel-publish
+
+On a desktop, a passphrase prompt may appear without this, but it does not when working over SSH or without a desktop session.
+
+#### Testing publishing
+
+To test publishing, run this from your controllers system:
+
+```sh
+mkdir -p /tmp/test-site && echo '<p>published by chrissteel</p>' > /tmp/test-site/index.html
+rsync -rlt --delete --chmod=D750,F640 -e "ssh -i ~/.ssh/chrissteel-publish" \
+  /tmp/test-site/ chrissteel@10.119.134.69:/srv/www/chrissteel.com/
+curl -H 'Host: chrissteel.com' http://10.119.134.69/
+```
+
+`curl` should return the new page:
+
+```sh
+<p>published by chrissteel</p>
+```
+
+You can then try the same rsync into `/srv/www/vishpala.com/`, still as `chrissteel`. It should fail with "Permission denied".
+
+```sh
+mkdir -p /tmp/test-site && echo '<p>published by chrissteel</p>' > /tmp/test-site/index.html
+rsync -rlt --delete --chmod=D750,F640 -e "ssh -i ~/.ssh/chrissteel-publish" \
+  /tmp/test-site/ chrissteel@10.119.134.69:/srv/www/vishpala.com/
+```
+
+Output:
+
+```sh
+rsync: [Receiver] change_dir#1 "/srv/www/vishpala.com/" failed: Permission denied (13)
+rsync error: errors selecting input/output files, dirs (code 3) at main.c(768) [Receiver=3.5.0]
+```
+
+However using imata.ca with 
+
+```sh
+mkdir -p /tmp/test-site && echo '<p>published by chrissteel</p>' > /tmp/test-site/index.html
+rsync -rlt --delete --chmod=D750,F640 -e "ssh -i ~/.ssh/chrissteel-publish" \
+  /tmp/test-site/ chrissteel@10.119.134.69:/srv/www/imata.ca/
+```
+
+and then the command:
+
+```sh
+curl -H 'Host: imata.ca' http://10.119.134.69/
+```
+
+will show you the correct publisher:
+
+```bash
+<p>published by chrissteel</p>
+```
+
+#### Publishing your site(a)
+
+Build the website with its static site generator, then copy the build to the server as its publisher. For an Eleventy build in `_site/`:
+
+```sh
+cd ../vishpala-site-content-006/
+```
+
+Then rsync your content:
+
+```sh
+rsync -rlt --delete --chmod=D750,F640 -e "ssh -i ~/.ssh/chrissteel-publish" \
+  _site/ chrissteel@10.119.134.69:/srv/www/chrissteel.com/
+```
+
+`--delete` removes files that are no longer in the build, so the website matches it exactly. `--chmod` gives the copied files the website's permissions. Caddy serves the new files straight away; nothing needs reloading.
 
 ## Everything at once
 

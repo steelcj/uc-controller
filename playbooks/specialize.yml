@@ -19,28 +19,50 @@
 - name: Serve websites with Caddy
   hosts: caddy
   become: true
+  vars:
+    # One user per publisher, without sudo, who can log in with its key
+    # only and write to its own websites only.
+    users: "{{ publishers | map('combine', {'exclusive_keys': true}) }}"
+    users_cron_allow: false
 
   roles:
     - steelcj.caddy
+    - robertdebock.users
 
   tasks:
+    - name: rsync, which publishers use to upload websites
+      ansible.builtin.package:
+        name: rsync
+        state: present
+
+    # Caddy reads each website through its publisher's group. A process
+    # picks up new groups only when it starts, so this restarts Caddy.
+    - name: Caddy, a member of every publisher's group
+      ansible.builtin.user:
+        name: caddy
+        groups: "{{ publishers | map(attribute='name') }}"
+        append: true
+      notify: Restart Caddy
+
+    # Publishers may pass through, to reach their own folders, but not list
+    # the other websites.
     - name: The folder that holds the websites
       ansible.builtin.file:
         path: /srv/www
         state: directory
         owner: root
         group: caddy
-        mode: "0750"
+        mode: "0751"
 
-    # setgid, so published files inherit the caddy group and stay readable
-    # by Caddy under the 0027 umask.
+    # Owned by its publisher and its publisher's group, which Caddy is in;
+    # no one else can read it.
     - name: A folder for each website
       ansible.builtin.file:
         path: "/srv/www/{{ item.name }}"
         state: directory
-        owner: root
-        group: caddy
-        mode: "2750"
+        owner: "{{ item.publisher }}"
+        group: "{{ item.publisher }}"
+        mode: "0750"
       loop: "{{ websites }}"
       loop_control:
         label: "{{ item.name }}"
@@ -50,8 +72,8 @@
         dest: "/srv/www/{{ item.name }}/index.html"
         content: "<!doctype html><title>{{ item.name }}</title><p>{{ item.name }} on {{ inventory_hostname }}</p>\n"
         force: false
-        owner: root
-        group: caddy
+        owner: "{{ item.publisher }}"
+        group: "{{ item.publisher }}"
         mode: "0640"
       loop: "{{ websites }}"
       loop_control:
@@ -75,10 +97,18 @@
         argv: [/usr/sbin/runuser, -u, caddy, --, /usr/bin/env, HOME=/var/lib/caddy,
                /usr/bin/caddy, validate, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
       changed_when: false
-      listen: Reload Caddy
+      listen:
+        - Reload Caddy
+        - Restart Caddy
 
     - name: Reload Caddy
       ansible.builtin.systemd_service:
         name: caddy.service
         state: reloaded
       listen: Reload Caddy
+
+    - name: Restart Caddy
+      ansible.builtin.systemd_service:
+        name: caddy.service
+        state: restarted
+      listen: Restart Caddy
